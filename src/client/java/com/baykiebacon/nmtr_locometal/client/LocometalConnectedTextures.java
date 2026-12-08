@@ -60,9 +60,10 @@ final class LocometalConnectedTextures {
 		);
 
 		ConnectedTextureBehaviour behaviour;
-		if (id.endsWith("_locometal_boiler")) {
+		if (id.endsWith("_locometal_boiler") || id.equals("locometal_boiler")) {
 			behaviour = new BoilerBehaviour(shift);
-		} else if (id.endsWith("_locometal_pillar") || id.endsWith("_locometal_smokebox")) {
+		} else if (id.endsWith("_locometal_pillar") || id.equals("locometal_pillar")
+			|| id.endsWith("_locometal_smokebox") || id.equals("locometal_smokebox")) {
 			behaviour = new PillarBehaviour(shift);
 		} else {
 			behaviour = new SimpleCTBehaviour(shift);
@@ -80,20 +81,20 @@ final class LocometalConnectedTextures {
 
 	private static String connectedTexture(String id) {
 		if (id.endsWith("_flat_riveted_locometal") || id.endsWith("_flat_slashed_locometal")) return null;
-		if (id.endsWith("_riveted_locometal")) return "riveted";
-		if (id.endsWith("_slashed_locometal")) return "slashed";
+		if (id.endsWith("_riveted_locometal") || id.equals("riveted_locometal")) return "riveted";
+		if (id.endsWith("_slashed_locometal") || id.equals("slashed_locometal")) return "slashed";
 		if (id.equals("brass_wrapped_locometal") || id.endsWith("_brass_wrapped_locometal")) return "wrapped_slashed";
 		if (id.equals("copper_wrapped_locometal") || id.endsWith("_copper_wrapped_locometal")) return "copper_wrapped_slashed";
 		if (id.equals("iron_wrapped_locometal") || id.endsWith("_iron_wrapped_locometal")) return "iron_wrapped_slashed";
 		if (id.endsWith("_locometal_vent")) return "vent";
-		if (id.endsWith("_locometal_pillar")) return "riveted_pillar_side";
-		if (id.endsWith("_locometal_smokebox")) {
+		if (id.endsWith("_locometal_pillar") || id.equals("locometal_pillar")) return "riveted_pillar_side";
+		if (id.endsWith("_locometal_smokebox") || id.equals("locometal_smokebox")) {
 			if (id.contains("_copper_wrapped_")) return "copper_wrapped_tank_side";
 			if (id.contains("_iron_wrapped_")) return "iron_wrapped_tank_side";
 			if (id.contains("_brass_wrapped_") || id.startsWith("wrapped_")) return "wrapped_tank_side";
 			return "tank_side";
 		}
-		if (id.endsWith("_locometal_boiler")) {
+		if (id.endsWith("_locometal_boiler") || id.equals("locometal_boiler")) {
 			if (id.contains("copper_wrapped")) return "copper_wrapped_boiler_side";
 			if (id.contains("iron_wrapped")) return "iron_wrapped_boiler_side";
 			if (id.contains("brass_wrapped")) return "wrapped_boiler_side";
@@ -103,9 +104,9 @@ final class LocometalConnectedTextures {
 	}
 
 	private static CTType connectedType(String id) {
-		if (id.endsWith("_locometal_boiler")) return AllCTTypes.HORIZONTAL_KRYPPERS;
-		if (id.endsWith("_locometal_smokebox")) return VERTICAL_PINKMACHINE;
-		if (id.endsWith("_locometal_pillar")) return AllCTTypes.VERTICAL;
+		if (id.endsWith("_locometal_boiler") || id.equals("locometal_boiler")) return AllCTTypes.HORIZONTAL_KRYPPERS;
+		if (id.endsWith("_locometal_smokebox") || id.equals("locometal_smokebox")) return VERTICAL_PINKMACHINE;
+		if (id.endsWith("_locometal_pillar") || id.equals("locometal_pillar")) return AllCTTypes.VERTICAL;
 		return AllCTTypes.OMNIDIRECTIONAL;
 	}
 
@@ -128,10 +129,14 @@ final class LocometalConnectedTextures {
 
 		@Override
 		protected Direction getRightDirection(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face) {
-			Direction facing = state.hasProperty(BlockStateProperties.FACING)
+			Direction up = state.hasProperty(BlockStateProperties.FACING)
 				? state.getValue(BlockStateProperties.FACING)
 				: Direction.fromAxisAndDirection(state.getValue(BlockStateProperties.AXIS), state.getValue(BlockStateProperties.AXIS) == Axis.Z ? AxisDirection.NEGATIVE : AxisDirection.POSITIVE);
-			return facing.getAxis().isVertical() ? Direction.fromAxisAndDirection(Axis.X, face.getAxisDirection()) : facing.getClockWise();
+			int x = up.getStepY() * face.getStepZ() - up.getStepZ() * face.getStepY();
+			int y = up.getStepZ() * face.getStepX() - up.getStepX() * face.getStepZ();
+			int z = up.getStepX() * face.getStepY() - up.getStepY() * face.getStepX();
+			if (x == 0 && y == 0 && z == 0) return super.getRightDirection(reader, pos, state, face);
+			return Direction.getNearest(x, y, z);
 		}
 
 		@Override
@@ -170,7 +175,7 @@ final class LocometalConnectedTextures {
 		@Override
 		public CTContext buildContext(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face, ContextRequirement requirement) {
 			CTContext context = new CTContext();
-			Axis axis = state.getValue(BlockStateProperties.HORIZONTAL_AXIS);
+			Axis axis = state.getValue(BlockStateProperties.AXIS);
 			context.right = matches(reader, pos, state, Direction.fromAxisAndDirection(axis, AxisDirection.POSITIVE));
 			context.left = matches(reader, pos, state, Direction.fromAxisAndDirection(axis, AxisDirection.NEGATIVE));
 			return context;
@@ -179,7 +184,7 @@ final class LocometalConnectedTextures {
 		private boolean matches(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction offset) {
 			BlockState other = reader.getBlockState(pos.relative(offset));
 			return other.getBlock() == state.getBlock()
-				&& other.getValue(BlockStateProperties.HORIZONTAL_AXIS) == state.getValue(BlockStateProperties.HORIZONTAL_AXIS)
+				&& other.getValue(BlockStateProperties.AXIS) == state.getValue(BlockStateProperties.AXIS)
 				&& other.getValue(LocometalBlocks.raisedProperty()) == state.getValue(LocometalBlocks.raisedProperty());
 		}
 	}

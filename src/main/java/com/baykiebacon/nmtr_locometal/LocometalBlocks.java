@@ -12,13 +12,14 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 
 public final class LocometalBlocks {
 	private static final BooleanProperty WINDOWED = BooleanProperty.create("windowed");
 	private static final EnumProperty<BoilerStyle> STYLE = EnumProperty.create("style", BoilerStyle.class);
-	private static final EnumProperty<Direction.Axis> HORIZONTAL_AXIS = BlockStateProperties.HORIZONTAL_AXIS;
+	private static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
 	private static final BooleanProperty RAISED = BooleanProperty.create("raised");
 
 	public static BooleanProperty raisedProperty() {
@@ -30,7 +31,7 @@ public final class LocometalBlocks {
 
 	static Block create(String id) {
 		BlockBehaviour.Properties properties = BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK);
-		if (id.endsWith("_locometal_boiler") || id.equals("locometal_boiler")) return new Boiler(properties);
+		if (id.endsWith("_locometal_boiler") || id.equals("locometal_boiler")) return new Boiler(properties.noOcclusion());
 		if (id.endsWith("_locometal_smokebox") || id.equals("locometal_smokebox")) return new FacingBlock(properties);
 		if (id.endsWith("_hinged_locometal_door") || id.equals("hinged_locometal_door")) return new HingedDoor(properties);
 		if (id.endsWith("_locometal_trapdoor") || id.equals("locometal_trapdoor")) return new WindowedTrapdoor(properties);
@@ -46,12 +47,20 @@ public final class LocometalBlocks {
 	private static final class Boiler extends Block {
 		private Boiler(Properties properties) {
 			super(properties);
-			registerDefaultState(defaultBlockState().setValue(STYLE, BoilerStyle.FLAT).setValue(HORIZONTAL_AXIS, Direction.Axis.X).setValue(RAISED, false));
+			registerDefaultState(defaultBlockState().setValue(STYLE, BoilerStyle.FLAT).setValue(AXIS, Direction.Axis.X).setValue(RAISED, false));
+		}
+
+		@Override
+		public BlockState getStateForPlacement(BlockPlaceContext context) {
+			Direction.Axis axis = context.getClickedFace().getAxis() == Direction.Axis.Y
+				? Direction.Axis.Y
+				: context.getHorizontalDirection().getAxis();
+			return defaultBlockState().setValue(AXIS, axis);
 		}
 
 		@Override
 		protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-			builder.add(STYLE, HORIZONTAL_AXIS, RAISED);
+			builder.add(STYLE, AXIS, RAISED);
 		}
 	}
 
