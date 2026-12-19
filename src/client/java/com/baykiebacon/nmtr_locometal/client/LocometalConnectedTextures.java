@@ -32,12 +32,14 @@ import com.simibubi.create.foundation.block.connected.ConnectedTextureBehaviour.
 final class LocometalConnectedTextures {
 	private static final Set<String> COLORS = Set.of("black", "blue", "brown", "chartreuse", "cyan", "diorite", "dripstone", "granite", "gray", "green", "light_blue", "light_gray", "lime", "limestone", "magenta", "maroon", "netherite", "ochrum", "olive_green", "orange", "pine_green", "pink", "purple", "red", "royal_blue", "scorchia", "sea_green", "tuff", "turquoise", "vermilion", "white", "yellow");
 	private static final CTType VERTICAL_PINKMACHINE = new PinkmachineCTType();
+	private static final CTType VERTICAL_PILLAR = new PillarCTType();
 
 	private LocometalConnectedTextures() {
 	}
 
 	static void register(Map<String, Block> blocks) {
 		CTTypeRegistry.register(VERTICAL_PINKMACHINE);
+		CTTypeRegistry.register(VERTICAL_PILLAR);
 		blocks.forEach((id, block) -> {
 			register(id, block);
 			if (id.endsWith("_locometal_end_ladder") || id.equals("locometal_end_ladder")
@@ -106,7 +108,7 @@ final class LocometalConnectedTextures {
 	private static CTType connectedType(String id) {
 		if (id.endsWith("_locometal_boiler") || id.equals("locometal_boiler")) return AllCTTypes.HORIZONTAL_KRYPPERS;
 		if (id.endsWith("_locometal_smokebox") || id.equals("locometal_smokebox")) return VERTICAL_PINKMACHINE;
-		if (id.endsWith("_locometal_pillar") || id.equals("locometal_pillar")) return AllCTTypes.VERTICAL;
+		if (id.endsWith("_locometal_pillar") || id.equals("locometal_pillar")) return VERTICAL_PILLAR;
 		return AllCTTypes.OMNIDIRECTIONAL;
 	}
 
@@ -119,44 +121,88 @@ final class LocometalConnectedTextures {
 
 		@Override
 		protected Direction getUpDirection(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face) {
-			if (state.hasProperty(BlockStateProperties.FACING)) return state.getValue(BlockStateProperties.FACING);
-			if (state.hasProperty(BlockStateProperties.AXIS)) {
-				Axis axis = state.getValue(BlockStateProperties.AXIS);
-				return Direction.fromAxisAndDirection(axis, axis == Axis.Z ? AxisDirection.NEGATIVE : AxisDirection.POSITIVE);
-			}
-			return super.getUpDirection(reader, pos, state, face);
+			if (!state.hasProperty(BlockStateProperties.AXIS)) return super.getUpDirection(reader, pos, state, face);
+
+			Axis axis = state.getValue(BlockStateProperties.AXIS);
+			if (axis == Axis.Y) return Direction.UP;
+
+			boolean alongX = axis == Axis.X;
+			if (face.getAxis().isVertical() && alongX)
+				return super.getUpDirection(reader, pos, state, face).getOpposite();
+			if (face.getAxis() == axis || face.getAxis().isVertical())
+				return super.getUpDirection(reader, pos, state, face);
+			return Direction.fromAxisAndDirection(axis, alongX ? AxisDirection.POSITIVE : AxisDirection.NEGATIVE);
 		}
 
 		@Override
 		protected Direction getRightDirection(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face) {
-			Direction up = state.hasProperty(BlockStateProperties.FACING)
-				? state.getValue(BlockStateProperties.FACING)
-				: Direction.fromAxisAndDirection(state.getValue(BlockStateProperties.AXIS), state.getValue(BlockStateProperties.AXIS) == Axis.Z ? AxisDirection.NEGATIVE : AxisDirection.POSITIVE);
-			int x = up.getStepY() * face.getStepZ() - up.getStepZ() * face.getStepY();
-			int y = up.getStepZ() * face.getStepX() - up.getStepX() * face.getStepZ();
-			int z = up.getStepX() * face.getStepY() - up.getStepY() * face.getStepX();
-			if (x == 0 && y == 0 && z == 0) return super.getRightDirection(reader, pos, state, face);
-			return Direction.getNearest(x, y, z);
+			if (!state.hasProperty(BlockStateProperties.AXIS)) return super.getRightDirection(reader, pos, state, face);
+
+			Axis axis = state.getValue(BlockStateProperties.AXIS);
+			if (axis == Axis.Y)
+				return super.getRightDirection(reader, pos, state, face);
+
+			if (face.getAxis().isVertical() && axis == Axis.X)
+				return super.getRightDirection(reader, pos, state, face).getOpposite();
+			if (face.getAxis() == axis || face.getAxis().isVertical())
+				return super.getRightDirection(reader, pos, state, face);
+			return Direction.fromAxisAndDirection(Axis.Y, face.getAxisDirection());
 		}
 
 		@Override
-		public boolean connectsTo(BlockState state, BlockState other, BlockAndTintGetter reader, BlockPos pos, BlockPos otherPos, Direction face) {
-			if (state.getBlock() != other.getBlock()) return false;
-			if (state.hasProperty(BlockStateProperties.FACING)) return other.hasProperty(BlockStateProperties.FACING) && state.getValue(BlockStateProperties.FACING) == other.getValue(BlockStateProperties.FACING);
-			return !state.hasProperty(BlockStateProperties.AXIS) || other.hasProperty(BlockStateProperties.AXIS) && state.getValue(BlockStateProperties.AXIS) == other.getValue(BlockStateProperties.AXIS);
+		protected boolean reverseUVs(BlockState state, Direction face) {
+			if (!state.hasProperty(BlockStateProperties.AXIS)) return super.reverseUVs(state, face);
+
+			Axis axis = state.getValue(BlockStateProperties.AXIS);
+			if (axis == Axis.X)
+				return face.getAxisDirection() == AxisDirection.NEGATIVE && face.getAxis() != Axis.X;
+			if (axis == Axis.Z)
+				return face != Direction.EAST && face.getAxisDirection() != AxisDirection.POSITIVE;
+			return super.reverseUVs(state, face);
 		}
 
 		@Override
 		protected boolean reverseUVsVertically(BlockState state, Direction face) {
-			if (face != Direction.DOWN) return false;
-			if (state.hasProperty(BlockStateProperties.FACING)) return state.getValue(BlockStateProperties.FACING).getAxis().isHorizontal();
-			return state.hasProperty(BlockStateProperties.AXIS) && state.getValue(BlockStateProperties.AXIS).isHorizontal();
+			if (!state.hasProperty(BlockStateProperties.AXIS)) return super.reverseUVsVertically(state, face);
+
+			Axis axis = state.getValue(BlockStateProperties.AXIS);
+			if (axis == Axis.X && face == Direction.DOWN) return false;
+			if (axis == Axis.Z && face == Direction.WEST) return false;
+			return super.reverseUVsVertically(state, face);
+		}
+
+		@Override
+		public CTContext buildContext(BlockAndTintGetter reader, BlockPos pos, BlockState state, Direction face, ContextRequirement requirement) {
+			if (!state.hasProperty(BlockStateProperties.AXIS))
+				return super.buildContext(reader, pos, state, face, requirement);
+
+			Axis axis = state.getValue(BlockStateProperties.AXIS);
+			Direction positive = Direction.fromAxisAndDirection(axis, AxisDirection.POSITIVE);
+			Direction negative = Direction.fromAxisAndDirection(axis, AxisDirection.NEGATIVE);
+			BlockPos positivePos = pos.relative(positive);
+			BlockPos negativePos = pos.relative(negative);
+			CTContext context = new CTContext();
+			context.up = connectsTo(state, reader.getBlockState(positivePos), reader, pos, positivePos, face);
+			context.down = connectsTo(state, reader.getBlockState(negativePos), reader, pos, negativePos, face);
+			return context;
 		}
 
 		@Override
 		public CTSpriteShiftEntry getShift(BlockState state, Direction direction, TextureAtlasSprite sprite) {
 			if (state.hasProperty(BlockStateProperties.FACING)) return state.getValue(BlockStateProperties.FACING).getAxis() != direction.getAxis() ? shift : null;
 			return state.hasProperty(BlockStateProperties.AXIS) && state.getValue(BlockStateProperties.AXIS) != direction.getAxis() ? shift : null;
+		}
+
+		@Override
+		public boolean connectsTo(BlockState state, BlockState other, BlockAndTintGetter reader, BlockPos pos, BlockPos otherPos, Direction face) {
+			if (state.getBlock() != other.getBlock()) return false;
+			if (state.hasProperty(BlockStateProperties.FACING)) {
+				return other.hasProperty(BlockStateProperties.FACING)
+					&& state.getValue(BlockStateProperties.FACING) == other.getValue(BlockStateProperties.FACING);
+			}
+			return state.hasProperty(BlockStateProperties.AXIS)
+				&& other.hasProperty(BlockStateProperties.AXIS)
+				&& state.getValue(BlockStateProperties.AXIS) == other.getValue(BlockStateProperties.AXIS);
 		}
 	}
 
@@ -214,6 +260,34 @@ final class LocometalConnectedTextures {
 			if (!context.up) return 3;
 			if (!context.down) return 2;
 			return 1;
+		}
+	}
+
+	private static final class PillarCTType implements CTType {
+		private static final ResourceLocation ID = NmtrLocometal.id("vertical_pillar");
+		private static final ContextRequirement REQUIREMENT = ContextRequirement.builder().vertical().build();
+
+		@Override
+		public ResourceLocation getId() {
+			return ID;
+		}
+
+		@Override
+		public int getSheetSize() {
+			return 2;
+		}
+
+		@Override
+		public ContextRequirement getContextRequirement() {
+			return REQUIREMENT;
+		}
+
+		@Override
+		public int getTextureIndex(CTContext context) {
+			if (!context.up && !context.down) return 0;
+			if (context.up && context.down) return 1;
+			if (context.up) return 2;
+			return 3;
 		}
 	}
 }
